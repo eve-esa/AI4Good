@@ -47,10 +47,12 @@ _DEFAULT_STYLE = {
 }
 
 _BOX = (
-    "margin:0;padding:0.45rem 0.65rem;background:#f8fafc;border:1px solid #e2e8f0;"
-    "border-radius:0 6px 6px 0;font-size:0.75rem;line-height:1.45;"
-    "color:#334155;font-family:ui-monospace,SFMono-Regular,Consolas,monospace"
+    "margin:0;padding:0.45rem 0.65rem;background:#ffffff;color:#1e293b;"
+    "border:1px solid #e2e8f0;border-radius:0 6px 6px 0;font-size:0.75rem;"
+    "line-height:1.45;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;"
+    "color-scheme:light"
 )
+_DETAILS = "background:#ffffff;color:#1e293b;color-scheme:light"
 _LBL = (
     "font-size:0.65rem;text-transform:uppercase;letter-spacing:0.07em;color:#64748b;"
     "display:block;margin:0.55rem 0 0.2rem"
@@ -109,15 +111,29 @@ def _loads_once(text: str) -> Any:
             return loader(stripped)
         except Exception:
             continue
-    for index, char in enumerate(stripped):
-        if char not in "{[":
+    return None
+
+
+def _json_spans(text: str) -> list[tuple[int, int, Any]]:
+    """JSON values embedded in ``text``. The surrounding characters stay with the caller."""
+    spans: list[tuple[int, int, Any]] = []
+    index = 0
+    length = len(text)
+    while index < length:
+        if text[index] not in "{[":
+            index += 1
             continue
         try:
-            value, _ = json.JSONDecoder().raw_decode(stripped[index:])
+            value, end = json.JSONDecoder().raw_decode(text, index)
         except Exception:
+            index += 1
             continue
-        return value
-    return None
+        if end <= index:
+            index += 1
+            continue
+        spans.append((index, end, value))
+        index = end
+    return spans
 
 
 def _unwrap_json(value: Any, *, depth: int = 0) -> Any:
@@ -201,8 +217,8 @@ def _json_tree(value: Any, *, depth: int) -> str:
             hint = _escape(_size_hint(nested))
             if isinstance(nested, (dict, list)) or (isinstance(nested, str) and len(nested) > 180):
                 rows.append(
-                    '<details style="margin:0.05rem 0">'
-                    f'<summary style="cursor:pointer">{key_html}'
+                    f'<details style="margin:0.05rem 0;{_DETAILS}">'
+                    f'<summary style="cursor:pointer;{_DETAILS}">{key_html}'
                     f'<span style="color:#94a3b8;font-weight:500">{hint}</span></summary>'
                     f'<div style="margin-left:1rem">{_json_tree(nested, depth=depth + 1)}</div>'
                     "</details>"
@@ -220,8 +236,8 @@ def _json_tree(value: Any, *, depth: int) -> str:
             hint = _escape(_size_hint(nested))
             if isinstance(nested, (dict, list)) or (isinstance(nested, str) and len(nested) > 180):
                 rows.append(
-                    '<details style="margin:0.05rem 0">'
-                    f'<summary style="cursor:pointer">{key_html}'
+                    f'<details style="margin:0.05rem 0;{_DETAILS}">'
+                    f'<summary style="cursor:pointer;{_DETAILS}">{key_html}'
                     f'<span style="color:#94a3b8;font-weight:500">{hint}</span></summary>'
                     f'<div style="margin-left:1rem">{_json_tree(nested, depth=depth + 1)}</div>'
                     "</details>"
@@ -231,8 +247,8 @@ def _json_tree(value: Any, *, depth: int) -> str:
         return "".join(rows)
     if isinstance(value, str) and len(value) > 180:
         return (
-            '<details style="margin:0.05rem 0">'
-            f'<summary style="cursor:pointer;color:#15803d">text · {len(value)} chars</summary>'
+            f'<details style="margin:0.05rem 0;{_DETAILS}">'
+            f'<summary style="cursor:pointer;{_DETAILS};color:#15803d">text · {len(value)} chars</summary>'
             f'<div style="white-space:pre-wrap;margin-left:1rem">{_escape(value)}</div>'
             "</details>"
         )
@@ -257,8 +273,51 @@ def _json_block(raw: Any, border: str) -> str:
     )
 
 
+def _json_tree_box(value: Any) -> str:
+    return (
+        f'<div style="{_BOX};border-left:3px solid #0891b2;margin-top:0.35rem">'
+        f"{_json_tree(value, depth=0)}</div>"
+    )
+
+
+def _original_text(raw: Any) -> str | None:
+    """The tool text as returned. ``None`` when the result is already a structure."""
+    if isinstance(raw, str):
+        return raw
+    if (
+        isinstance(raw, list)
+        and raw
+        and all(isinstance(item, dict) and item.get("type") == "text" for item in raw)
+    ):
+        return "\n".join(
+            item.get("text", "") if isinstance(item.get("text"), str) else json.dumps(item.get("text"))
+            for item in raw
+        )
+    return None
+
+
 def _output_block(raw: Any) -> str:
-    """The tool card stays open. Only the returned value is closed until clicked."""
+    """Tool text stays whole. JSON inside that text is a second, clickable tree.
+
+    A result that is only JSON stays a tree. A file read is not JSON, even when
+    the file contains one JSON object, so the file text is shown in full.
+    """
+    original = _original_text(raw)
+    if original is not None:
+        parsed = _loads_once(original.strip()) if original.strip() else None
+        if not isinstance(parsed, (dict, list)):
+            trees = [_unwrap_json(value) for _start, _end, value in _json_spans(original)]
+            summary = "Output · text and JSON" if trees else f"Output · {len(original)} chars"
+            inner = (
+                f'<div style="white-space:pre-wrap;margin-top:0.35rem">{_escape(original)}</div>'
+                + "".join(_json_tree_box(tree) for tree in trees)
+            )
+            return (
+                f'<details open style="margin-top:0.15rem;{_DETAILS}">'
+                f'<summary style="cursor:pointer;font-size:0.78rem;color:#155e75;{_DETAILS}">{_escape(summary)}</summary>'
+                f"{inner}</details>"
+            )
+        raw = parsed
     value, is_json = _parse_json(raw)
     if not is_json:
         text = "" if value is None else str(value)
@@ -267,13 +326,10 @@ def _output_block(raw: Any) -> str:
     else:
         hint = _size_hint(value).lstrip(" ·") or "JSON"
         summary = f"Output · {hint}"
-        inner = (
-            f'<div style="{_BOX};border-left:3px solid #0891b2;margin-top:0.35rem">'
-            f"{_json_tree(value, depth=0)}</div>"
-        )
+        inner = _json_tree_box(value)
     return (
-        '<details style="margin-top:0.15rem">'
-        f'<summary style="cursor:pointer;font-size:0.78rem;color:#155e75">{_escape(summary)}</summary>'
+        f'<details style="margin-top:0.15rem;{_DETAILS}">'
+        f'<summary style="cursor:pointer;font-size:0.78rem;color:#155e75;{_DETAILS}">{_escape(summary)}</summary>'
         f"{inner}</details>"
     )
 
@@ -389,8 +445,8 @@ def _render_html(payload: dict) -> tuple[str, list[tuple[str, str]]]:
                 content = str(content)
             if content:
                 body.append(
-                    '<details style="margin-top:0.4rem"><summary style="cursor:pointer;'
-                    f'font-size:0.78rem;color:#6d28d9">Assistant message ({len(content)} chars)</summary>'
+                    f'<details style="margin-top:0.4rem;{_DETAILS}"><summary style="cursor:pointer;'
+                    f'font-size:0.78rem;color:#6d28d9;{_DETAILS}">Assistant message ({len(content)} chars)</summary>'
                     f'<div style="{_BOX};margin-top:0.3rem;border-left:3px solid #a78bfa;white-space:pre-wrap">'
                     f"{_escape(content)}</div></details>"
                 )
@@ -471,7 +527,7 @@ def _render_html(payload: dict) -> tuple[str, list[tuple[str, str]]]:
 
     return (
         '<div class="eve-trace" style="font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial;'
-        "background:#ffffff;color:#1e293b;border-radius:12px;padding:1.1rem 1.4rem 1.3rem;"
+        "background:#ffffff;color:#1e293b;color-scheme:light;border-radius:12px;padding:1.1rem 1.4rem 1.3rem;"
         'margin:0.5rem 0 1rem;border:1px solid #e2e8f0;box-shadow:0 1px 6px rgba(0,0,0,0.06)">'
         '<div style="font-size:1.05rem;font-weight:700;color:#1e293b;margin-bottom:0.2rem">Agent execution trace</div>'
         f'<p style="margin:0 0 0.85rem;font-size:0.84rem;color:#64748b">'
@@ -546,3 +602,43 @@ def trace_from_messages(messages: Any, query: str = "") -> dict:
                 "content": content,
             })
     return {"query": query, "answer": answer, "trace": trace, "metadata": {}}
+
+
+def show(response: str) -> None:
+    """Render the final answer as Markdown. Same display as the API notebook."""
+    import base64
+    import re
+    from pathlib import Path
+
+    from IPython.display import Markdown, display
+
+    md_img = re.compile(r"!\[([^\]]*)\]\(([^)]+\.(?:png|jpg|jpeg|gif|svg))\)")
+    html_img = re.compile(r'(<img\s[^>]*\bsrc=")([^"]+\.(?:png|jpg|jpeg|gif))("[^>]*>)')
+
+    def _to_data_uri(path_str: str) -> str:
+        path = Path(path_str)
+        data = path.read_bytes()
+        encoded = base64.b64encode(data).decode()
+        ext = path.suffix.lstrip(".")
+        mime = {"jpg": "jpeg", "jpeg": "jpeg"}.get(ext, ext)
+        return f"data:image/{mime};base64,{encoded}"
+
+    def _embed_md(match: re.Match) -> str:
+        alt, path = match.group(1), match.group(2)
+        if path.startswith(("http://", "https://", "data:")):
+            return match.group(0)
+        try:
+            return f'<img src="{_to_data_uri(path)}" alt="{alt}" style="max-width:960px;" />'
+        except FileNotFoundError:
+            return f"*[Image not found: {path}]*"
+
+    def _embed_html(match: re.Match) -> str:
+        prefix, path, suffix = match.group(1), match.group(2), match.group(3)
+        if path.startswith(("http://", "https://", "data:")):
+            return match.group(0)
+        try:
+            return f"{prefix}{_to_data_uri(path)}{suffix}"
+        except FileNotFoundError:
+            return f"<!-- Image not found: {path} -->"
+
+    display(Markdown(html_img.sub(_embed_html, md_img.sub(_embed_md, response or ""))))
