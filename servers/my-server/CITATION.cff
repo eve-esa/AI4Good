@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: If you use this MCP server, please cite it using the metadata from this file.
+type: software
+title: My Server
+abstract: >-
+  One paragraph on what the server does. It becomes the README introduction
+  when no README exists yet.
+authors:
+  - given-names: Jane
+    family-names: Doe
+    alias: janedoe
+    affiliation: University of Somewhere
+    orcid: https://orcid.org/0000-0002-1825-0097
+    email: jane.doe@example.org
+    website: https://janedoe.dev
+  - name: Example Lab
+keywords:
+  - earth-observation
+license: Apache-2.0
+repository-code: https://github.com/eve-esa/mcp-tool-registry/tree/main/servers/my-server
