@@ -48,15 +48,15 @@ Do not write a new GDACS or EFFIS client. Part 1 calls EVE. The Earthrise notebo
 
 API facts from that notebook, keep them:
 
-- Base: `https://staging.eve-chat.chat/api`. `POST /login` is gone.
-- Key: `EVE_API_KEY`, an opaque `eve_…` token. Send `Authorization: Bearer …`. Same value is the OpenAI `api_key` for `/v1`. Create it in the staging web app: [https://staging.eve-chat.chat](https://staging.eve-chat.chat), profile menu, Settings, then **API keys** at `/settings/api-keys`. The raw token is shown once. Do not commit a key. The talk's "public API key" is this token, supplied at runtime. Screenshots for that walkthrough are `diagrams/api_key_1.png`, `diagrams/api_keys_2.png`, `diagrams/api_key_3.png`, and `diagrams/api_key_4.png`. Mask the token in the reveal shot.
+- Base: `https://eve-chat.chat/api`. `POST /login` is gone.
+- Key: `EVE_API_KEY`, an opaque `eve_…` token. Send `Authorization: Bearer …`. Same value is the OpenAI `api_key` for `/v1`. Create it in the web app: [https://eve-chat.chat](https://eve-chat.chat), profile menu, Settings, then **API keys** at `/settings/api-keys`. The raw token is shown once. Do not commit a key. The talk's "public API key" is this token, supplied at runtime. Screenshots for that walkthrough are `diagrams/api_key_1.png`, `diagrams/api_keys_2.png`, `diagrams/api_key_3.png`, and `diagrams/api_key_4.png`. Mask the token in the reveal shot.
 - Sanity check: `GET /users/me`.
 - Server names: `GET /mcp-servers`. Body is `{"data": [...], "meta": {...}}`. Pass `name` values in `public_mcp_servers`. A name that is not enabled is silently dropped.
 - Flow: `POST /conversations` with `{"name": ...}`, then `POST /conversations/{id}/generate-agentic`.
 - `GenerationRequest` fields used in the notebook: `query`, `temperature` (default in the helper `0.1`; OpenAPI default noted as `0.0`), `max_new_tokens` (helper `8192`; OpenAPI default noted as `100000`), `public_mcp_servers`, optional `agent` (`react` or `simple`), optional `llm_type`, optional `custom_model_id` (overrides `llm_type`).
 - Response the notebook prints: `answer`, then each `trace` step (`role`, `latency_s`, `tool_calls` with `name` and `args`, or the tool `name` and a short `content`). One call, with `public_mcp_servers` `gdacs` and `effis`. Do not also add the streaming route.
 - Models: `GET /models`. Platform rows in a captured output: EVE-Instruct `llm_type=eve_jsc`, Mistral Small `fallback`, Mistral Large 4 `jsc_large`. Omit `llm_type` to keep EVE-Instruct. The notebook prints this list as a preview.
-- Swagger: `https://staging.eve-chat.chat/api/docs`. `/v1` routes are middleware and are not listed there.
+- Swagger: `https://eve-chat.chat/api/docs`. `/v1` routes are middleware and are not listed there.
 - Pass only the MCP servers the question needs.
 
 `notebooks/01_disaster_response.ipynb` starts with Setup (the key screenshots, the Copernicus client saved under Settings → Toolkits for `effis`, install, config). `compute_metrics` is the EFFIS tool that needs that client. `get_effis_burnt_areas` does not. Do not put `CDSE_CLIENT_ID` or `CDSE_CLIENT_SECRET` in the notebook or in `.env`. The platform stores them on the account that owns the API key. The Copernicus signup shots are `diagrams/cdse_home.png`, `diagrams/cdse_first_step.png`, `diagrams/cdse_register.png`, `diagrams/cdse_dashboard.png`, `diagrams/cdse_create_auth.png`, `diagrams/cdse_auth_name.png`, and `diagrams/cdse_credentials_created.png`, copied from the Earthrise notebook. The client id and secret in the last shot stay masked. The saved Toolkits page is `diagrams/add_credentials.png`. The opening is the EVE project, the team, and the partners, with no timeline. Part I, "Generation", is the chat diagram (`diagrams/eve_chat.png`), `GET /models`, `GET /v1/models`, and one `POST /v1/chat/completions` call. The generation table lists `generate-agentic`, `stream-generate-agentic`, and `POST /v1/chat/completions`. Do not run the streaming route in this notebook. Part II, "MCP tools", is `GET /mcp-servers`. "Asking about a wildfire" is one blocking `generate-agentic` call and the trace. A `tools` array on `/v1/chat/completions` is rejected. Do not send one. `notebooks/02_eve_for_developers.ipynb` runs Setup, then Part I "From LLMs to Agents", Part II "Connecting a Hosted MCP Server", Part III "Contributing to the Tool Registry", and a Summary. The blocking response has no `citations` field. Do not add one. `documents` on that response are the passages, when the agent retrieved any.
@@ -99,6 +99,6 @@ Community registry. Follow `CONTRIBUTING.md` in `eve-esa/mcp-tool-registry`. The
 
 - Invent a GDACS client, a citation JSON shape, a skill, or a registry publish API.
 - Commit `EVE_API_KEY`, CDSE client id or secret, or a SerpAPI key. Earthrise reads `CDSE_CLIENT_ID` and `CDSE_CLIENT_SECRET` from the environment.
-- Change `BASE_URL` off `https://staging.eve-chat.chat/api` unless Antonio says so.
+- Change `BASE_URL` off `https://eve-chat.chat/api` unless Antonio says so.
 - Build slides or a demo for Nicolas or Àlex.
 - Treat the Earthrise local shapefile server as the EFFIS path for part 1. Part 1 uses the hosted name `effis`.
