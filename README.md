@@ -11,7 +11,7 @@ Two notebooks for a 40-minute hands-on on [EVE, the Earth Virtual Expert](https:
 | [`notebooks/01_disaster_response.ipynb`](notebooks/01_disaster_response.ipynb) | The EVE HTTP API. A public API key, `gdacs` and `effis`, a streamed answer, and a trace of each tool call. |
 | [`notebooks/02_eve_for_developers.ipynb`](notebooks/02_eve_for_developers.ipynb) | A Deep Agents harness on the EVE model. The hosted `geocode` server, the `other-side` skill, and the files a registry pull request needs. |
 
-The API base is `https://staging.eve-chat.chat/api`. Interactive docs: [https://staging.eve-chat.chat/api/docs](https://staging.eve-chat.chat/api/docs).
+The API base is `https://eve-chat.chat/api`. Interactive docs: [https://eve-chat.chat/api/docs](https://eve-chat.chat/api/docs).
 
 ## Quick start
 
@@ -24,7 +24,7 @@ python3 -m venv .venv && source .venv/bin/activate
 pip install python-dotenv requests
 ```
 
-Create a key in the staging app: [https://staging.eve-chat.chat](https://staging.eve-chat.chat), profile menu, Settings, then **API keys**. Put it in `.env` at the repository root. The notebooks read that file. Do not commit it.
+Create a key in the app: [https://eve-chat.chat](https://eve-chat.chat), profile menu, Settings, then **API keys**. Put it in `.env` at the repository root. The notebooks read that file. Do not commit it.
 
 ```text
 EVE_API_KEY=eve_...
